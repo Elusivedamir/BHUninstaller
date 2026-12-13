@@ -1,0 +1,16 @@
+# Default clinerules for Jetson Messenger
+#
+# These rules are used by the CI/CD pipeline to enforce coding
+# standards and run quality checks.  They can be extended or overridden
+# in project‑specific workflows.
+
+[default]
+python_lint = "flake8"
+python_test = "pytest"
+security_scan = "bandit -r ."
+codeql = "codeql database create"
+
+[paths]
+include = "**/*.py"
+exclude = "tests/*"
+# Если нужны актуальные данные (версии библиотек, документация, API) — используй MCP-инструмент поиска, а не память модели
