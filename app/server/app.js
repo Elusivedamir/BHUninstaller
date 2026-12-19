@@ -21,6 +21,7 @@ db.exec(`
     phone TEXT UNIQUE NOT NULL,
     password_hash TEXT,
     is_business BOOLEAN DEFAULT FALSE,
+    allow_business_proposals BOOLEAN DEFAULT FALSE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )
 `);
@@ -309,6 +310,7 @@ app.post('/api/login', (req, res) => {
         success: true, 
         user_id: user.id,
         is_business: user.is_business,
+        allow_business_proposals: user.allow_business_proposals,
         message: 'Вход выполнен успешно'
       });
     } else {
@@ -321,6 +323,39 @@ app.post('/api/login', (req, res) => {
     res.status(500).json({ 
       success: false, 
       message: 'Ошибка входа' 
+    });
+  }
+});
+
+// API для обновления настроек профиля
+app.put('/api/profile/settings', (req, res) => {
+  const user_id = req.cookies.user_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    const { allow_business_proposals } = req.body;
+    
+    // Обновляем настройки пользователя
+    const stmt = db.prepare('UPDATE users SET allow_business_proposals = ? WHERE id = ?');
+    const result = stmt.run(allow_business_proposals, user_id);
+    
+    if (result.changes === 0) {
+      return res.status(404).json({ success: false, message: 'Пользователь не найден' });
+    }
+    
+    res.json({ 
+      success: true, 
+      message: 'Настройки обновлены успешно',
+      allow_business_proposals: allow_business_proposals
+    });
+  } catch (error) {
+    console.error('Ошибка обновления настроек:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Ошибка обновления настроек' 
     });
   }
 });
