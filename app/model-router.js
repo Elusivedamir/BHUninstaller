@@ -1,3 +1,11 @@
+const MODELS = {
+    '9b': 'qwen9b-8k',
+    // другие модели
+}
+const MODELS = {
+    '9b': 'qwen9b-8k',
+    // другие модели
+}
 // model-router.js — маршрутизация моделей по этапу из memory-bank/state.json
 const http = require('http');
 const fs = require('fs');
@@ -7,7 +15,7 @@ const STATE = path.join(__dirname, 'memory-bank', 'state.json');
 const LOG = path.join(__dirname, 'model-router.log');
 
 const MODELS = {
-  '9b': 'qwen3.5:9b',
+  '9b': 'qwen9b-8k',
   '30b': 'qwen3-coder:30b',
 };
 

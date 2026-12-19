@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Выбрать интересы</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Выберите свои интересы</h1>
+        <p>Ознакомьтесь с темами и отметьте те, что вам интересны. Это поможет персонализировать ваше общение.</p>
+        
+        <form id="interests-form">
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="tech"> Технологии и программирование
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="business"> Бизнес и стартапы
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="art"> Искусство и дизайн
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="science"> Наука
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="sports"> Спорт
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="music"> Музыка
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="politics"> Политика и общество
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="health"> Здоровье и фитнес
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="travel"> Путешествия
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="food"> Еда и кулинария
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="movies"> Кино и сериалы
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="gaming"> Игры
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="books"> Книги
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="crypto"> Криптовалюты и блокчейн
+            </label>
+            
+            <label class="checkbox-label">
+                <input type="checkbox" name="interests" value="marketing"> Маркетинг и реклама
+            </label>
+            
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+        
+        <div id="result" style="margin-top: 20px;"></div>
+    </div>
+    <script>
+        document.getElementById('interests-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const selected = new FormData(form).get('interests');
+            
+            // Сохраняем интересы на сервере
+            try {
+                const res = await fetch('/api/set-interests', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ interests: selected || '' })
+                });
+                
+                if (res.ok) {
+                    document.getElementById('result').innerHTML = '<p style="color: green;">Интересы сохранены! Переходим на главную...</p>';
+                    setTimeout(() => window.location.href = '/', 2000);
+                } else {
+                    const data = await res.json();
+                    document.getElementById('result').innerHTML = `<p style="color: red;">Ошибка: ${data.error || 'Неизвестная ошибка'}</p>`;
+                }
+            } catch (err) {
+                document.getElementById('result').innerHTML = '<p style="color: red;">Ошибка сети</p>';
+            }
+        });
+    </script>
+</body>
+</html>

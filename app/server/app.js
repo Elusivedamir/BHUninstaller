@@ -27,6 +27,45 @@ try {
   console.error('Ошибка миграции базы данных:', error.message);
 }
 
+// Миграция для пункта 38: таблицы бизнес-предложений
+try {
+  const proposalColumns = db.prepare('PRAGMA table_info(business_proposals)').all();
+  if (proposalColumns.length === 0) {
+    db.exec(`CREATE TABLE business_proposals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      direction TEXT DEFAULT 'general', -- 'invoice'/'quotation'/'general'
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )`);
+    console.log('Таблица business_proposals создана');
+  }
+
+} catch (error) {
+  console.error('Ошибка создания таблицы business_proposals:', error.message);
+}
+
+// Таблица proposal_messages
+try {
+  const msgColumns = db.prepare('PRAGMA table_info(proposal_messages)').all();
+  if (msgColumns.length === 0) {
+    db.exec(`CREATE TABLE proposal_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      proposal_id INTEGER NOT NULL,
+      sender_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (proposal_id) REFERENCES business_proposals(id) ON DELETE CASCADE,
+      FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+    )`);
+    console.log('Таблица proposal_messages создана');
+  }
+} catch (error) {
+  console.error('Ошибка создания таблицы proposal_messages:', error.message);
+}
+
 // Создание таблиц, если их нет
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -80,9 +119,9 @@ db.exec(`
 
 // Middleware
 app.use(express.static(path.join(__dirname, '../public')));
+app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser());
 
 // WebSocket обработка
 wss.on('connection', (ws, req) => {
@@ -292,6 +331,9 @@ app.post('/api/register', (req, res) => {
     const stmt = db.prepare('INSERT INTO users (phone, password_hash, is_business) VALUES (?, ?, ?)');
     const result = stmt.run(phoneStr, passwordStr, isBusiness);
     
+    // Устанавливаем cookie сессии при регистрации
+    res.cookie('user_id', result.lastInsertRowid, { maxAge: 86400000, httpOnly: false });
+    
     res.json({ 
       success: true, 
       user_id: result.lastInsertRowid,
@@ -372,6 +414,68 @@ app.put('/api/profile/settings', (req, res) => {
     res.status(500).json({ 
       success: false, 
       message: 'Ошибка обновления настроек' 
+    });
+  }
+});
+
+// API для сохранения интересов пользователя
+app.post('/api/set-interests', (req, res) => {
+  const user_id = req.cookies.user_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    const { interests } = req.body; // массив строк: ['tech', 'business', ...]
+    
+    if (!Array.isArray(interests)) {
+      return res.status(400).json({ success: false, message: 'Интересы должны быть массивом' });
+    }
+    
+    // Миграция: создание таблицы interests
+    const columns = db.prepare('PRAGMA table_info(interests)').all();
+    if (columns.length === 0) {
+      db.exec(`CREATE TABLE interests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        interest_value TEXT NOT NULL,
+        selected_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(user_id, interest_value)
+      )`);
+    } else {
+      const existing = db.prepare('SELECT * FROM interests LIMIT 1').get();
+      if (!existing) {
+        db.exec(`CREATE TABLE interests (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL,
+          interest_value TEXT NOT NULL,
+          selected_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+          UNIQUE(user_id, interest_value)
+        )`);
+      }
+    }
+    
+    // Очищаем старые интересы и вставляем новые
+    db.exec('DELETE FROM interests WHERE user_id = ?', user_id);
+    
+    const insertStmt = db.prepare('INSERT INTO interests (user_id, interest_value) VALUES (?, ?)');
+    interests.forEach(interest => {
+      insertStmt.run(user_id, interest);
+    });
+    
+    res.json({ 
+      success: true, 
+      message: 'Интересы сохранены',
+      saved_interests: interests.length 
+    });
+  } catch (error) {
+    console.error('Ошибка сохранения интересов:', error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Ошибка сохранения интересов' 
     });
   }
 });
@@ -507,8 +611,195 @@ app.get('/api/chats/:chat_id/messages', (req, res) => {
   }
 });
 
+// API для получения списка бизнес-предложений
+app.get('/api/proposals', (req, res) => {
+  const user_id = req.cookies.user_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    const proposals = db.prepare(`
+      SELECT id, user_id as business_user_id, name, description, direction, created_at
+      FROM business_proposals
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+    `).all(user_id);
+    
+    // Добавляем информацию о пользователе для каждого предложения
+    const proposalsWithUser = proposals.map(proposal => {
+      const user = db.prepare('SELECT * FROM users WHERE id = ?').get(proposal.business_user_id);
+      return {
+        ...proposal,
+        business_user: {
+          phone: user.phone,
+          is_business: user.is_business
+        }
+      };
+    });
+    
+    res.json({ success: true, proposals: proposalsWithUser });
+  } catch (error) {
+    console.error('Ошибка получения предложений:', error.message);
+    res.status(500).json({ success: false, message: 'Ошибка получения предложений' });
+  }
+});
+
+// API для создания нового бизнес-предложения
+app.post('/api/proposals', (req, res) => {
+  const user_id = req.cookies.user_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    const { name, description, direction } = req.body;
+    
+    if (!name || !description) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Требуется название и описание предложения', 
+        errors: ['missing name', 'missing description'].filter(Boolean) 
+      });
+    }
+    
+    // Если direction не указан, используем default
+    const dir = direction || 'general';
+    const validDirections = ['invoice', 'quotation', 'general'];
+    
+    if (!validDirections.includes(dir)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Неверный тип направления. Допустимы: invoice (инвойс), quotation (квотация), general (общее)',
+        valid_directions: validDirections
+      });
+    }
+    
+    const stmt = db.prepare(`INSERT INTO business_proposals (user_id, name, description, direction) VALUES (?, ?, ?, ?)`);
+    const result = stmt.run(user_id, name, description, dir);
+    
+    res.json({ 
+      success: true, 
+      message: 'Предложение создано',
+      proposal_id: result.lastInsertRowid 
+    });
+  } catch (error) {
+    console.error('Ошибка создания предложения:', error.message);
+    res.status(500).json({ success: false, message: 'Ошибка создания предложения' });
+  }
+});
+
+// API для получения сообщений бизнес-предложения
+app.get('/api/proposals/:proposal_id/messages', (req, res) => {
+  const user_id = req.cookies.user_id;
+  const proposal_id = req.params.proposal_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    // Проверяем, существует ли предложение и принадлежит ли пользователю
+    const proposalCheck = db.prepare('SELECT id FROM business_proposals WHERE id = ? AND user_id = ?').get(proposal_id, user_id);
+    
+    if (!proposalCheck) {
+      return res.status(404).json({ success: false, message: 'Предложение не найдено или нет доступа' });
+    }
+    
+    const messages = db.prepare(`
+      SELECT pm.*, u.phone as sender_phone
+      FROM proposal_messages pm
+      JOIN users u ON pm.sender_id = u.id
+      WHERE pm.proposal_id = ?
+      ORDER BY pm.created_at ASC
+    `).all(proposal_id);
+    
+    res.json({ success: true, messages });
+  } catch (error) {
+    console.error('Ошибка получения сообщений предложения:', error.message);
+    res.status(500).json({ success: false, message: 'Ошибка получения сообщений' });
+  }
+});
+
+// API для отправки сообщения в предложение
+app.post('/api/proposals/:proposal_id/messages', (req, res) => {
+  const user_id = req.cookies.user_id;
+  const proposal_id = req.params.proposal_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    // Проверяем, существует ли предложение и принадлежит ли пользователю
+    const proposalCheck = db.prepare('SELECT id FROM business_proposals WHERE id = ? AND user_id = ?').get(proposal_id, user_id);
+    
+    if (!proposalCheck) {
+      return res.status(404).json({ success: false, message: 'Предложение не найдено или нет доступа' });
+    }
+    
+    const { content } = req.body;
+    
+    if (!content || typeof content !== 'string') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Текст сообщения обязателен',
+        errors: ['missing content']
+      });
+    }
+    
+    const stmt = db.prepare('INSERT INTO proposal_messages (proposal_id, sender_id, content) VALUES (?, ?, ?)');
+    const result = stmt.run(proposal_id, user_id, content);
+    
+    res.json({ 
+      success: true, 
+      message_id: result.lastInsertRowid,
+      message: 'Сообщение отправлено'
+    });
+  } catch (error) {
+    console.error('Ошибка отправки сообщения в предложение:', error.message);
+    res.status(500).json({ success: false, message: 'Ошибка отправки сообщения' });
+  }
+});
+
+// API для удаления бизнес-предложения
+app.delete('/api/proposals/:proposal_id', (req, res) => {
+  const user_id = req.cookies.user_id;
+  const proposal_id = req.params.proposal_id;
+  
+  if (!user_id) {
+    return res.status(401).json({ success: false, message: 'Не авторизован' });
+  }
+  
+  try {
+    // Проверяем право на удаление
+    const proposalCheck = db.prepare('SELECT id FROM business_proposals WHERE id = ? AND user_id = ?').get(proposal_id, user_id);
+    
+    if (!proposalCheck) {
+      return res.status(404).json({ success: false, message: 'Предложение не найдено или нет доступа' });
+    }
+    
+    const stmt = db.prepare('DELETE FROM business_proposals WHERE id = ? AND user_id = ?');
+    const result = stmt.run(proposal_id, user_id);
+    
+    if (result.changes === 0) {
+      return res.status(404).json({ success: false, message: 'Предложение уже удалено' });
+    }
+    
+    // Удаляем связанные сообщения
+    db.prepare('DELETE FROM proposal_messages WHERE proposal_id = ?').run(proposal_id);
+    
+    res.json({ success: true, message: 'Предложение удалено' });
+  } catch (error) {
+    console.error('Ошибка удаления предложения:', error.message);
+    res.status(500).json({ success: false, message: 'Ошибка удаления предложения' });
+  }
+});
+
 // Запуск сервера
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8000;
 server.listen(PORT, () => {
   console.log(`Сервер запущен на http://localhost:${PORT}`);
 });
