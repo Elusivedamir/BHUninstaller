@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jetson Messenger - Чат</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="chat-header">
+            <h1>Jetson Messenger</h1>
+            <div id="user-info"></div>
+        </header>
+
+        <div class="chat-container">
+            <div class="chats-sidebar">
+                <h2>Ваши чаты</h2>
+                <button id="create-chat-btn" class="btn">Создать чат</button>
+                <div id="chats-list"></div>
+            </div>
+
+            <div class="chat-main">
+                <div id="chat-header"></div>
+                <div id="messages-container" class="messages-container"></div>
+                <div id="message-input-area">
+                    <input type="text" id="message-input" placeholder="Введите сообщение...">
+                    <button id="send-message-btn">Отправить</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="create-chat-modal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <h2>Создать новый чат</h2>
+                <input type="text" id="chat-name" placeholder="Название чата (необязательно)">
+                <select id="chat-type">
+                    <option value="personal">Личный чат</option>
+                    <option value="group">Групповой чат</option>
+                </select>
+                <div id="members-list"></div>
+                <button id="confirm-create-chat">Создать</button>
+                <button id="cancel-create-chat">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Инициализация WebSocket
+        const socket = io();
+
+        // Получение ID пользователя из cookie
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        const userId = getCookie('user_id');
+        if (!userId) {
+            window.location.href = '/login.html';
+        }

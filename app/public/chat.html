@@ -1,0 +1,18 @@
+        const userId = getCookie("user_id");
+        if (!userId) {
+            window.location.href = "/login.html";
+        }
+
+        // Отображение информации о пользователе
+        function displayUserInfo() {
+            document.getElementById("user-info").innerHTML = `
+                <p>Пользователь ID: ${userId}</p>
+                <a href="/" class="btn">На главную</a>
+            `;
+        }
+
+        // Инициализация
+        displayUserInfo();
+    </script>
+</body>
+</html>
