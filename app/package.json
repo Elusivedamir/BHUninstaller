@@ -1,27 +1,26 @@
 {
-  "name": "bhuninstaller",
-  "private": true,
-  "version": "0.2.12",
-  "type": "module",
+  "name": "jetson-messenger",
+  "version": "1.0.0",
+  "description": "Jetson Messenger - мессенджер с механикой взаимности",
+  "main": "server/app.js",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
-    "fixtures": "../scripts/make-fixtures.sh"
+    "start": "node server/app.js",
+    "dev": "nodemon server/app.js"
   },
+  "keywords": [
+    "messenger",
+    "chat",
+    "websocket",
+    "express"
+  ],
+  "author": "Jetson Team",
+  "license": "MIT",
   "dependencies": {
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2.5.4",
-    "react": "^19",
-    "react-dom": "^19"
+    "express": "^4.18.2",
+    "better-sqlite3": "^9.0.0",
+    "ws": "^8.13.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^5",
-    "typescript": "^5.7",
-    "vite": "^7"
+    "nodemon": "^3.0.1"
   }
 }
