@@ -265,9 +265,6 @@ function handleLikeMessage(ws, data) {
 
 // API для регистрации
 app.post('/api/register', (req, res) => {
-
-// API для регистрации
-app.post('/api/register', (req, res) => {
   const { phone, password, is_business } = req.body;
   
   try {
