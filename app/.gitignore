@@ -1,3 +1,5 @@
 server.log
 *.log
 database.db
+gpu-burn/
+jet/
