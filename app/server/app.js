@@ -303,7 +303,7 @@ app.post('/api/login', (req, res) => {
     
     if (user && user.password_hash === password) {
       // Устанавливаем cookie сессии
-      res.cookie('user_id', user.id, { maxAge: 900000, httpOnly: true });
+      res.cookie('user_id', user.id, { maxAge: 86400000, httpOnly: false });
       
       res.json({ 
         success: true, 
