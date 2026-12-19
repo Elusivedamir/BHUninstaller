@@ -14,6 +14,19 @@ const wss = new WebSocket.Server({ server });
 // Подключение к базе данных
 const db = new sqlite3('./database.db');
 
+// Идемпотентная миграция для добавления поля allow_business_proposals
+try {
+  const columns = db.prepare('PRAGMA table_info(users)').all();
+  const columnNames = columns.map(col => col.name);
+  
+  if (!columnNames.includes('allow_business_proposals')) {
+    db.exec('ALTER TABLE users ADD COLUMN allow_business_proposals BOOLEAN DEFAULT FALSE');
+    console.log('Добавлено поле allow_business_proposals в таблицу users');
+  }
+} catch (error) {
+  console.error('Ошибка миграции базы данных:', error.message);
+}
+
 // Создание таблиц, если их нет
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -338,9 +351,12 @@ app.put('/api/profile/settings', (req, res) => {
   try {
     const { allow_business_proposals } = req.body;
     
+    // Преобразуем булево значение в число для SQLite
+    const allowValue = allow_business_proposals ? 1 : 0;
+    
     // Обновляем настройки пользователя
     const stmt = db.prepare('UPDATE users SET allow_business_proposals = ? WHERE id = ?');
-    const result = stmt.run(allow_business_proposals, user_id);
+    const result = stmt.run(allowValue, user_id);
     
     if (result.changes === 0) {
       return res.status(404).json({ success: false, message: 'Пользователь не найден' });
