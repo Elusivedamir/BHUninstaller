@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bhu-core", "crates/bhu-cli", "app/src-tauri", "crates/jetson-core", "crates/jetson-api"]
+members = ["crates/bhu-core", "crates/bhu-cli", "app/src-tauri", "crates/jetson-core", "crates/jetson-api", "crates/jetson-crm"]
 
 [workspace.package]
 version = "0.2.12"

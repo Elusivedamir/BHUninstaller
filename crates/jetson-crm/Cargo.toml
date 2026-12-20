@@ -1,0 +1,10 @@
+[package]
+name = "jetson-crm"
+version = "0.1.0"
+edition = "2021"
+description = "CRM модуль для Jetson Messenger — карточки клиентов, история переписки, заметки, статусы"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.0", features = ["v4"] }
